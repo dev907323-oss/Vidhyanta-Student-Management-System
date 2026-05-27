@@ -192,21 +192,49 @@
             <h4 class="mb-3"><i class="fas fa-user-plus me-2"></i>Students & attendance</h4>
             <form method="POST" action="{{ url_for('add_student') }}" class="row g-3 mb-3 align-items-end">
                 <div class="col-md-4">
-                    <input type="text" name="student_name" class="form-control" placeholder="Student name" required>
+                    <label class="form-label small text-muted mb-0">Student name</label>
+                    <input type="text" name="student_name" class="form-control" placeholder="e.g. Dev Sharma" required>
+                    <div class="form-text">Poora naam yahan likhein (first + last dono)</div>
                 </div>
                 <div class="col-md-4">
-                    <input type="text" name="student_username" class="form-control" placeholder="Username" required>
+                    <label class="form-label small text-muted mb-0">Username</label>
+                    <input type="text" name="student_username" class="form-control" placeholder="e.g. devsharma" required>
+                    <div class="form-text">Login ke liye — surname mat likhein</div>
                 </div>
                 <div class="col-md-2">
+                    <label class="form-label small text-muted mb-0 d-none d-md-block">&nbsp;</label>
                     <button type="submit" class="btn btn-primary rounded-pill w-100">Add student</button>
                 </div>
             </form>
+
+            {% if students %}
+            <div class="table-responsive mb-3">
+                <table class="table table-sm table-hover table-saas">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Name</th>
+                            <th>Username</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for student in students %}
+                        <tr>
+                            <td>{{ loop.index }}</td>
+                            <td>{{ student|student_full_name or '—' }}</td>
+                            <td class="text-muted">{{ student.username }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% endif %}
 
             <form method="POST" action="{{ url_for('mark_attendance') }}" class="row g-3 align-items-end mb-3">
                 <div class="col-md-4">
                     <select name="student" class="form-select" required>
                         {% for student in students %}
-                        <option value="{{ student.username }}">{{ student.username }}</option>
+                        <option value="{{ student.username }}">{{ student|student_full_name }}</option>
                         {% else %}
                         <option disabled>No students</option>
                         {% endfor %}
@@ -248,7 +276,7 @@
                         {% for att in attendance %}
                         <tr>
                             <td>{{ loop.index }}</td>
-                            <td>{{ att.student }}</td>
+                            <td>{{ att.student_display or att.student_name or att.student }}</td>
                             <td>{{ att.course }}</td>
                             <td>{{ att.status }}</td>
                             <td>{{ att.date }}</td>

@@ -36,6 +36,11 @@ print(
 # Create Flask app
 app = Flask(__name__)
 
+
+@app.template_filter('student_full_name')
+def _student_full_name_filter(doc):
+    return student_display_name(doc)
+
 # Basic configuration
 app.secret_key = os.environ.get('SECRET_KEY', 'supersecretkey-advanced-2024')
 app.config["MONGO_URI"] = os.environ.get('MONGO_URI', 'mongodb://localhost:27017/student_management_advanced')
@@ -82,6 +87,30 @@ if limiter:
         limiter.init_app(app)
     except:
         limiter = None
+
+def student_display_name(doc):
+    """Full name for UI. Merges name + username when first/last were split across form fields."""
+    if not doc:
+        return ''
+    if isinstance(doc, str):
+        return doc.strip()
+    name = (doc.get('name') or '').strip()
+    username = (doc.get('username') or '').strip()
+    if not name:
+        return username
+    if ' ' in name:
+        return name
+    if username and username != name and _username_looks_like_surname(username):
+        return f"{name} {username}"
+    return name
+
+
+def _username_looks_like_surname(username):
+    word = (username or '').strip()
+    if not word or ' ' in word or any(c.isdigit() for c in word):
+        return False
+    return word.isalpha() and word[0].isupper()
+
 
 # Normalize dates from stored documents
 def normalize_date(value):
@@ -333,9 +362,20 @@ def teacher_dashboard():
     
     # Get all students (users with role 'student')
     students = list(users_collection.find({'role': 'student'}))
-    
+    students.sort(key=lambda s: ((s.get('name') or s.get('username') or '').lower()))
+
+    student_display = {
+        s['username']: student_display_name(s)
+        for s in students
+    }
+
     # Get attendance records for this teacher's courses
     attendance = list(attendance_collection.find({'course': {'$in': [course['name'] for course in courses]}}))
+    for att in attendance:
+        att['student_display'] = (
+            att.get('student_name')
+            or student_display.get(att.get('student'), att.get('student', ''))
+        )
 
     stats = {
         'total_courses': len(courses),
@@ -388,13 +428,17 @@ def mark_attendance():
         flash("Please login as teacher first.", "warning")
         return redirect(url_for('login'))
 
-    student = request.form['student']
+    student = request.form['student'].strip()
     course = request.form['course']
     status = request.form['status']
     date = datetime.now()
 
+    student_doc = users_collection.find_one({'username': student, 'role': 'student'})
+    student_name = student_display_name(student_doc) if student_doc else student
+
     attendance_collection.insert_one({
         'student': student,
+        'student_name': student_name,
         'course': course,
         'status': status,
         'date': date
@@ -684,22 +728,28 @@ def add_student():
         flash("Please login as teacher first.", "warning")
         return redirect(url_for('login'))
 
-    name = request.form['student_name']
-    username = request.form['student_username']
+    name = (request.form.get('student_name') or request.form.get('name') or '').strip()
+    username = (request.form.get('student_username') or request.form.get('username') or '').strip()
+
+    if not name or not username:
+        flash("Please enter both student name and username.", "warning")
+        return redirect(url_for('teacher_dashboard'))
 
     if users_collection.find_one({'username': username}):
         flash("Student username already exists!", "danger")
         return redirect(url_for('teacher_dashboard'))
 
+    full_name = student_display_name({'name': name, 'username': username})
+
     # Add student as a user with role 'student'
     users_collection.insert_one({
         'username': username,
-        'name': name,
+        'name': full_name,
         'role': 'student',
         'password': generate_password_hash('123456')  # default password
     })
 
-    flash(f"Student {name} added successfully!", "success")
+    flash(f"Student {full_name} added successfully!", "success")
     return redirect(url_for('teacher_dashboard'))
 
 # ---------------------- EDIT ATTENDANCE ----------------------

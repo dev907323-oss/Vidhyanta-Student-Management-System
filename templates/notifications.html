@@ -19,8 +19,16 @@
         {% for notif in notifications %}
         <div class="list-group-item list-group-item-action flex-column align-items-start mb-2 shadow-sm">
             <div class="d-flex w-100 justify-content-between">
-                <h5 class="mb-1">{{ notif.title }}</h5>
-                <small>{{ notif.date.strftime('%d-%m-%Y %H:%M') }}</small>
+                <h5 class="mb-1">{{ notif.title or 'Notification' }}</h5>
+                <small>
+                    {% if notif.date %}
+                        {{ notif.date.strftime('%d-%m-%Y %H:%M') }}
+                    {% elif notif.timestamp %}
+                        {{ notif.timestamp.strftime('%d-%m-%Y %H:%M') }}
+                    {% else %}
+                        -
+                    {% endif %}
+                </small>
             </div>
             <p class="mb-1">{{ notif.message }}</p>
             {% if notif.link %}
